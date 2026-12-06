@@ -1,8 +1,10 @@
 ---
-# Fedora ships only vim-minimal, which provides vi; the full Vim is vim-enhanced.
+# Fedora comes with vim-minimal preinstalled, which only provides vi. As on
+# https://fedoraproject.org/wiki/Vim, "dnf install vim" installs the vim command
+# (the vim-enhanced package, built without GUI features like the Debian vim).
 - name: Install Vim
   ansible.builtin.dnf:
-    name: vim-enhanced
+    name: vim
     state: present
   become: true
 
