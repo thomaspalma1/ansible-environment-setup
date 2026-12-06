@@ -1,12 +1,48 @@
 ---
-## Todo
-# - Refresh the dnf metadata cache
-# - Upgrade all installed packages
-# - Remove orphaned packages (autoremove)
-# - Clean the dnf cache
-# - Check whether a reboot is required (dnf needs-restarting --reboothint)
-# - Reboot or notify according to update_os_reboot_if_required
+# Fedora uses dnf5: ansible.builtin.dnf detects it and runs ansible.builtin.dnf5,
+# which installs the python3-libdnf5 bindings it needs when they are missing.
+- name: Update dnf metadata cache
+  ansible.builtin.dnf:
+    update_cache: true
+  become: true
 
-- name: Stop on unsupported distribution
-  ansible.builtin.fail:
-    msg: "Fedora support is not implemented yet in the update_os role."
+- name: Upgrade installed packages
+  ansible.builtin.dnf:
+    name: "*"
+    state: latest
+    update_only: true
+  become: true
+
+- name: Remove orphaned packages
+  ansible.builtin.dnf:
+    autoremove: true
+  become: true
+
+# There is no package cache to clean as on Debian: dnf deletes the downloaded
+# packages after each successful transaction (keepcache=False by default).
+
+# dnf5 needs-restarting exits with 1 when core packages (kernel, glibc, systemd...)
+# were updated after boot. It runs as root to reuse the system metadata cache;
+# as a regular user it would download the repository metadata again.
+- name: Check if reboot is required
+  ansible.builtin.command: dnf needs-restarting
+  register: update_os_needs_restarting
+  changed_when: false
+  failed_when: update_os_needs_restarting.rc not in [0, 1]
+  become: true
+
+- name: Reboot the machine
+  ansible.builtin.reboot:
+    msg: Reboot triggered by Ansible after package upgrade
+    reboot_timeout: 300
+  become: true
+  when:
+    - update_os_reboot_if_required
+    - update_os_needs_restarting.rc == 1
+
+- name: Notify pending reboot
+  ansible.builtin.debug:
+    msg: "A reboot is required after the updates."
+  when:
+    - not update_os_reboot_if_required
+    - update_os_needs_restarting.rc == 1
