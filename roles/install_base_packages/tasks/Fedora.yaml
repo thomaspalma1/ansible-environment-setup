@@ -1,0 +1,16 @@
+---
+# python3-venv has no Fedora package: the venv module ships with python3 itself.
+- name: Install base packages
+  ansible.builtin.dnf:
+    name:
+      - git
+      - tmux
+      - jq
+      - xclip
+      - tree
+      - unzip
+      - bat
+      - btop
+      - vlc
+    state: present
+  become: true
