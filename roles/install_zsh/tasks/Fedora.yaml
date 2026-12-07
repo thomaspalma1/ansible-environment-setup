@@ -1,0 +1,33 @@
+---
+- name: Install Zsh
+  ansible.builtin.dnf:
+    name: zsh
+    state: present
+  become: true
+
+- name: Get the username whose default shell will be changed
+  ansible.builtin.command: id -un
+  register: install_zsh_user
+  changed_when: false
+  become: false
+
+- name: Set Zsh as the default shell
+  ansible.builtin.user:
+    name: "{{ install_zsh_user.stdout }}"
+    shell: /usr/bin/zsh
+  become: true
+
+# The zsh package puts ~/.zprofile (adds ~/.local/bin, used by pipx, to PATH) and
+# ~/.zshrc in /etc/skel, which only reaches users created after Zsh is installed.
+# Copy them to the existing user, keeping any file the user already has.
+- name: Copy the Zsh startup files from /etc/skel to the home directory
+  ansible.builtin.copy:
+    src: "/etc/skel/{{ item }}"
+    dest: "~/{{ item }}"
+    remote_src: true
+    force: false
+    mode: "0644"
+  loop:
+    - .zprofile
+    - .zshrc
+  become: false
