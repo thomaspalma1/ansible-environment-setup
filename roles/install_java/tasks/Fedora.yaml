@@ -1,0 +1,23 @@
+---
+# Fedora only packages its system JDK (25) and the latest release. Older JDKs such
+# as 21 come from Eclipse Adoptium's Temurin builds, through Fedora's
+# adoptium-temurin-java-repository package, which adds that repository disabled:
+# https://fedoraproject.org/wiki/Changes/ThirdPartyLegacyJdks
+- name: Install the Adoptium Temurin repository
+  ansible.builtin.dnf:
+    name: adoptium-temurin-java-repository
+    state: present
+  become: true
+
+# Enable it for good, so dnf upgrade also updates the JDK, as apt does on Debian.
+- name: Enable the Adoptium Temurin repository
+  community.general.dnf_config_manager:
+    name: adoptium-temurin-java-repository
+    state: enabled
+  become: true
+
+- name: Install Temurin JDK 21
+  ansible.builtin.dnf:
+    name: temurin-21-jdk
+    state: present
+  become: true
