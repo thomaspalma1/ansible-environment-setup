@@ -1,0 +1,13 @@
+---
+# The Debian texlive-latex-* and texlive-plain-generic packages are built from
+# TeX Live collections, which Fedora packages under their TeX Live names.
+- name: Install LaTeX packages
+  ansible.builtin.dnf:
+    name:
+      - texlive-collection-latex
+      - texlive-collection-latexrecommended
+      - texlive-collection-latexextra
+      - texlive-collection-plaingeneric
+      - latexmk
+    state: present
+  become: true
