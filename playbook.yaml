@@ -13,6 +13,7 @@
     - install_base_packages
     - install_zsh
     - install_vim
+    - install_nerd_fonts
     - install_brave
     - install_vscode
     - install_github_desktop
