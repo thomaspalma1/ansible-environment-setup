@@ -1,0 +1,46 @@
+---
+# unarchive extracts .zip archives with unzip, and fc-cache comes from fontconfig.
+- name: Install the packages that the font installation needs
+  ansible.builtin.apt:
+    name:
+      - unzip
+      - fontconfig
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  become: true
+
+# Retry the download in case of a temporary network or DNS failure.
+# The checksum file published with each release validates the archive and lets
+# get_url skip the download while the archive in /tmp already matches it.
+- name: Download the Nerd Font archive
+  ansible.builtin.get_url:
+    url: "{{ install_nerd_fonts_release_url }}/{{ install_nerd_fonts_font }}.zip"
+    checksum: "sha256:{{ install_nerd_fonts_release_url }}/SHA-256.txt"
+    dest: "/tmp/{{ install_nerd_fonts_font }}.zip"
+    mode: "0644"
+  register: install_nerd_fonts_download
+  until: install_nerd_fonts_download is succeeded
+  retries: 3
+  delay: 10
+  become: false
+
+# The same user font directory that the Nerd Fonts install script (install.sh) uses.
+- name: Create the Nerd Fonts directory
+  ansible.builtin.file:
+    path: ~/.local/share/fonts/NerdFonts
+    state: directory
+    mode: "0755"
+  become: false
+
+# Like install.sh, extract only the font files, without the README.md and OFL.txt
+# that every archive has.
+- name: Extract the font files
+  ansible.builtin.unarchive:
+    src: "/tmp/{{ install_nerd_fonts_font }}.zip"
+    dest: ~/.local/share/fonts/NerdFonts
+    remote_src: true
+    include:
+      - "*.ttf"
+  become: false
+  notify: Update the font cache

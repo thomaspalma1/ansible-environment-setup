@@ -1,0 +1,4 @@
+---
+# The links include the release version, so update it on a new release
+install_nerd_fonts_release_url: https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1
+install_nerd_fonts_font: JetBrainsMono # Release archive name, without the .zip extension
