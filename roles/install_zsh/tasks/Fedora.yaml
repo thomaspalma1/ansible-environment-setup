@@ -17,17 +17,24 @@
     shell: /usr/bin/zsh
   become: true
 
-# The zsh package puts ~/.zprofile (adds ~/.local/bin, used by pipx, to PATH) and
-# ~/.zshrc in /etc/skel, which only reaches users created after Zsh is installed.
-# Copy them to the existing user, keeping any file the user already has.
-- name: Copy the Zsh startup files from /etc/skel to the home directory
+# The zsh package puts ~/.zprofile (adds ~/.local/bin, used by pipx, to PATH) in
+# /etc/skel, which only reaches users created after Zsh is installed. Copy it to
+# the existing user, keeping the file if the user already has one. The .zshrc
+# from /etc/skel is not copied: the one from the dotfiles repository replaces it.
+- name: Copy the .zprofile file from /etc/skel to the home directory
   ansible.builtin.copy:
-    src: "/etc/skel/{{ item }}"
-    dest: "~/{{ item }}"
+    src: /etc/skel/.zprofile
+    dest: ~/.zprofile
     remote_src: true
     force: false
     mode: "0644"
-  loop:
-    - .zprofile
-    - .zshrc
+  become: false
+
+- name: Download the .zshrc file to the user's home directory
+  ansible.builtin.get_url:
+    url: "{{ install_zsh_zshrc_url }}"
+    dest: ~/.zshrc
+    mode: "0644"
+    force: true # Download on every run and replace the file only when the content changed
+    backup: true
   become: false
