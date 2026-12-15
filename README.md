@@ -18,8 +18,8 @@ Ansible roles that prepare a workstation: they keep the operating system up to d
 | Role | Description |
 | ---- | ----------- |
 | `update_os` | Refreshes the apt cache, runs a `dist` upgrade, removes orphaned packages, cleans the package cache and handles pending reboots |
-| `install_base_packages` | Installs everyday packages from the distribution repositories (`git`, `python3-venv`, `tmux`, `jq`, `xclip`, `tree`, `unzip`, `bat`, `btop`, `vlc`) |
-| `install_zsh` | Installs Zsh, sets it as the default shell of the user running the playbook and makes it load `~/.profile`, so `~/.local/bin` stays in `PATH` |
+| `install_base_packages` | Installs everyday packages from the distribution repositories (`git`, `python3-venv`, `tmux`, `jq`, `xclip`, `tree`, `unzip`, `bat`, `btop`, `vlc`, `yt-dlp`) |
+| `install_zsh` | Installs Zsh, sets it as the default shell of the user running the playbook, makes it load `~/.profile`, so `~/.local/bin` stays in `PATH`, and downloads the `.zshrc` from the dotfiles repository into the home directory of the user Ansible connects as |
 | `install_vim` | Installs Vim and downloads the `.vimrc` into the home directory of the user Ansible connects as |
 | `install_nerd_fonts` | Installs the JetBrains Mono [Nerd Font](https://www.nerdfonts.com/) from its GitHub release, validated against its published checksum, into `~/.local/share/fonts/NerdFonts` and updates the font cache |
 | `install_brave` | Installs the Brave browser from the official Brave release apt repository |
