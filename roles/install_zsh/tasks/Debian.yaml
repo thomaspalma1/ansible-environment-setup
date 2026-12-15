@@ -28,3 +28,12 @@
     create: true
     mode: "0644"
   become: false
+
+- name: Download the .zshrc file to the user's home directory
+  ansible.builtin.get_url:
+    url: "{{ install_zsh_zshrc_url }}"
+    dest: ~/.zshrc
+    mode: "0644"
+    force: true # Download on every run and replace the file only when the content changed
+    backup: true
+  become: false
