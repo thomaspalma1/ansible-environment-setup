@@ -12,5 +12,6 @@
       - bat
       - btop
       - vlc
+      - yt-dlp
     state: present
   become: true
