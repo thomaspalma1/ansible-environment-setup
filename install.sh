@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prepares a freshly installed Debian-based system and runs the playbook:
+# Prepares a freshly installed Debian-based or Fedora system and runs the playbook:
 # installs pipx and Git, installs Ansible with pipx, clones this repository
 # and runs playbook.yaml.
 #
@@ -13,8 +13,18 @@ REPO_DIR="$HOME/ansible-environment-setup"
 # curl has delivered the whole script.
 main() {
   # https://pipx.pypa.io/stable/how-to/install-pipx/
-  sudo apt-get update
-  sudo apt-get install -y pipx git
+  # Checking for the package manager rather than the distribution name also
+  # covers the Ubuntu derivatives (Linux Mint, Zorin OS, Pop!_OS)
+  if command -v apt-get >/dev/null; then
+    sudo apt-get update
+    sudo apt-get install -y pipx git
+  elif command -v dnf >/dev/null; then
+    # dnf refreshes its metadata by itself, so there is no update step
+    sudo dnf install -y pipx git
+  else
+    echo "Unsupported system: neither apt-get nor dnf was found" >&2
+    exit 1
+  fi
   pipx ensurepath
   # ensurepath only affects new shells; this one needs ~/.local/bin now
   export PATH="$HOME/.local/bin:$PATH"
