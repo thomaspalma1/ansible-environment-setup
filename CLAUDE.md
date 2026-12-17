@@ -1,6 +1,6 @@
 ## What this is
 
-Ansible roles that provision the user's own freshly installed workstation. `install.sh` (meant for `curl ... | bash`) installs pipx and Git with apt, installs `ansible-core` with pipx, clones the repo into `~/ansible-environment-setup`, installs the collections in `requirements.yaml` and runs `playbook.yaml` with `--ask-become-pass </dev/tty`.
+Ansible roles that provision the user's own freshly installed workstation. `install.sh` (meant for `curl ... | bash`) installs pipx and Git with apt or dnf (picked by which one exists, and exits with an error if neither does), installs `ansible-core` with pipx, clones the repo into `~/ansible-environment-setup`, installs the collections in `requirements.yaml` and runs `playbook.yaml` with `--ask-become-pass </dev/tty`.
 
 The intended use: **run once on a fresh install, and rerun only right after a failure**. It is not used for long-term maintenance; the system's own upgrades handle that. Judge designs against that scenario. Follow the vendor's official install docs literally (documented key paths, file names, commands) and avoid extra structure that only pays off on long-lived hosts (e.g. handling vendor key rotation).
 
@@ -22,7 +22,7 @@ grep -B1 'changed:' ansible.log                        # what the last runs chan
 
 **Per-OS dispatch.** Every role's `tasks/main.yaml` is only a dispatcher. It uses `include_tasks` with a `first_found` lookup over `<ansible_facts.distribution>.yaml`, then `<ansible_facts.os_family>.yaml`. So `Debian.yaml` also covers Ubuntu, Linux Mint, Zorin OS and Pop!_OS, and `Fedora.yaml` is picked by distribution name. If a role has no matching file, `first_found` fails the run. Planned-but-unimplemented OSes get a stub with a `## Todo` comment listing the steps and an `ansible.builtin.fail` task (see `roles/install_docker/tasks/Fedora.yaml`, `roles/*/tasks/Darwin.yaml`).
 
-**Platform status.** Debian 13 and Ubuntu 24.04+ derivatives are supported. Older releases lack libraries some apps need (e.g. Spotify needs glibc 2.39). Fedora is in progress: check `ls roles/*/tasks/Fedora.yaml` for coverage. `install.sh` is still apt-only. Fedora 45 needs ansible-core 2.22+. macOS (`Darwin.yaml`, Homebrew) is planned. The README's "What Comes Next?" section describes both.
+**Platform status.** Debian 13 and Ubuntu 24.04+ derivatives are supported. Older releases lack libraries some apps need (e.g. Spotify needs glibc 2.39). Fedora is in progress: check `ls roles/*/tasks/Fedora.yaml` for coverage. `install.sh` already handles Fedora (dnf), but the run stops at the first role without a `Fedora.yaml`. Fedora 45 needs ansible-core 2.22+. macOS (`Darwin.yaml`, Homebrew) is planned. The README's "What Comes Next?" section describes both.
 
 **Debian vs Ubuntu derivatives.** Derivatives have their own codenames (Mint 22 is `zena`) that vendor repos don't know. Roles read `UBUNTU_CODENAME` from `/etc/os-release` (via `shell: . /etc/os-release && echo "${UBUNTU_CODENAME:-}"`). If it is set, they use it as the repo suite, and for Docker they also pick the Ubuntu repo. Otherwise they use the Debian repo and `ansible_facts['distribution_release']`. Never use `distribution_release` alone as an apt suite. Don't assume tools like `gpg` exist on minimal installs.
 
