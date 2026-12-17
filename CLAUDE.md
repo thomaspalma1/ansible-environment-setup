@@ -1,49 +1,86 @@
 ## What this is
 
-Ansible roles that provision the user's own freshly installed workstation. `install.sh` (meant for `curl ... | bash`) installs pipx and Git with apt or dnf (picked by which one exists, and exits with an error if neither does), installs `ansible-core` with pipx, clones the repo into `~/ansible-environment-setup`, installs the collections in `requirements.yaml` and runs `playbook.yaml` with `--ask-become-pass </dev/tty`.
+Ansible roles that set up the user's own computer right after a fresh OS install.
 
-The intended use: **run once on a fresh install, and rerun only right after a failure**. It is not used for long-term maintenance; the system's own upgrades handle that. Judge designs against that scenario. Follow the vendor's official install docs literally (documented key paths, file names, commands) and avoid extra structure that only pays off on long-lived hosts (e.g. handling vendor key rotation).
+`install.sh` is meant to be run with `curl ... | bash`. It does these steps:
+
+1. Installs pipx and Git with apt or dnf, whichever the system has. If it has neither, the script stops with an error.
+2. Installs `ansible-core` with pipx.
+3. Clones the repo into `~/ansible-environment-setup`.
+4. Installs the collections listed in `requirements.yaml`.
+5. Runs `playbook.yaml` with `--ask-become-pass </dev/tty`.
+
+**How the playbook is used: it runs once on a fresh install, and runs again only right after a failed run.** It is not used to keep the machine up to date over time; the system's own updates do that. Make every design choice with this in mind:
+
+- Do what the vendor's official install docs say, exactly as written: same key paths, file names and commands.
+- Don't add code for problems that only appear after a machine has been in use for a long time, such as a vendor replacing its repository key.
 
 ## Commands
 
 ```sh
 ansible-galaxy collection install -r requirements.yaml
-ansible-playbook playbook.yaml --syntax-check          # only automated check available
-ansible-playbook playbook.yaml --ask-become-pass       # real run (changes the local machine)
+ansible-playbook playbook.yaml --syntax-check          # the only automatic check
+ansible-playbook playbook.yaml --ask-become-pass       # real run (changes this machine)
 grep -B1 'changed:' ansible.log                        # what the last runs changed
 ```
 
-- No ansible-lint/yamllint config is committed, and `.github/workflows/ansible_environment_setup.yaml` is an empty TODO stub.
-- `ansible.cfg` appends every run to `./ansible.log` (gitignored).
-- Roles have no tags. To exercise a single role, use a throwaway playbook outside the repo that keeps the same `hosts: localhost`, `connection: local` and `ansible_python_interpreter: /usr/bin/python3` as `playbook.yaml` and lists only that role.
-- Running the playbook on the dev machine modifies it. Test in disposable environments instead: Debian 13 and Ubuntu 24.04 containers (`docker run --rm`) for quick checks, Vagrant VMs (e.g. `bento/debian-13`) for full runs. A rerun must report `changed=0`.
+- `ansible.cfg` adds the output of every run to `./ansible.log` (ignored by Git).
+- Roles have no tags. To run only one role, write a temporary playbook outside the repo. Copy `hosts: localhost`, `connection: local` and `ansible_python_interpreter: /usr/bin/python3` from `playbook.yaml`, and list only that role.
+- Running the playbook on the development machine changes that machine. Test in environments you can throw away instead:
+  - Quick checks: Debian 13 and Ubuntu 24.04 containers (`docker run --rm`).
+  - Full runs: Vagrant VMs (for example `bento/debian-13`).
+  - To test Fedora 45, run Ansible inside the Fedora container or VM. Fedora 45 has Python 3.15, which needs ansible-core 2.22 or newer, and ansible-core 2.22 needs Python 3.13 or newer on the machine that runs Ansible.
+  - A second run must report `changed=0`.
 
 ## Architecture
 
-**Per-OS dispatch.** Every role's `tasks/main.yaml` is only a dispatcher. It uses `include_tasks` with a `first_found` lookup over `<ansible_facts.distribution>.yaml`, then `<ansible_facts.os_family>.yaml`. So `Debian.yaml` also covers Ubuntu, Linux Mint, Zorin OS and Pop!_OS, and `Fedora.yaml` is picked by distribution name. If a role has no matching file, `first_found` fails the run. Planned-but-unimplemented OSes get a stub with a `## Todo` comment listing the steps and an `ansible.builtin.fail` task (see `roles/install_docker/tasks/Fedora.yaml`, `roles/*/tasks/Darwin.yaml`).
+**One task file per OS.** In every role, `tasks/main.yaml` does only one thing: it finds the task file for the current OS and runs it. It uses `include_tasks` with a `first_found` lookup, which looks first for `<ansible_facts.distribution>.yaml` and then for `<ansible_facts.os_family>.yaml`. This means:
 
-**Platform status.** Debian 13 and Ubuntu 24.04+ derivatives are supported. Older releases lack libraries some apps need (e.g. Spotify needs glibc 2.39). Fedora is in progress: check `ls roles/*/tasks/Fedora.yaml` for coverage. `install.sh` already handles Fedora (dnf), but the run stops at the first role without a `Fedora.yaml`. Fedora 45 needs ansible-core 2.22+. macOS (`Darwin.yaml`, Homebrew) is planned. The README's "What Comes Next?" section describes both.
+- `Debian.yaml` also runs on Ubuntu, Linux Mint, Zorin OS and Pop!_OS, because they are all in the Debian family.
+- `Fedora.yaml` is found by the distribution name.
+- If a role has no file for the current OS, `first_found` fails and the run stops.
 
-**Debian vs Ubuntu derivatives.** Derivatives have their own codenames (Mint 22 is `zena`) that vendor repos don't know. Roles read `UBUNTU_CODENAME` from `/etc/os-release` (via `shell: . /etc/os-release && echo "${UBUNTU_CODENAME:-}"`). If it is set, they use it as the repo suite, and for Docker they also pick the Ubuntu repo. Otherwise they use the Debian repo and `ansible_facts['distribution_release']`. Never use `distribution_release` alone as an apt suite. Don't assume tools like `gpg` exist on minimal installs.
+**Which systems work.**
 
-**Recurring install patterns** (copy the existing role that matches):
-- *Vendor apt repo* (docker, terraform, vagrant, brave, spotify): download the key with `get_url` to the documented keyring path, then `deb822_repository` with `signed_by`, `architectures` from `dpkg --print-architecture`, and `python3-debian` as a prerequisite. `install_terraform` and `install_vagrant` both define the `hashicorp` repo, so keep the two definitions identical or each role rewrites the other's file.
-- *Release binary/archive* (kubectl, kind, minikube, nerd_fonts): `get_url` with `checksum: "sha256:<url of the published checksum file>"`, which validates the file and skips re-downloads, plus `until/retries: 3/delay: 10`.
-- *Direct `.deb`* (vscode, discord, steam, github_desktop, opentabletdriver): `apt: deb: <url>` with the same retry block.
-- *Dotfiles* (`.zshrc`, `.vimrc`, OpenTabletDriver `settings.json`): `get_url` from `github.com/thomaspalma1/dotfiles` with `force: true` and `backup: true`, `become: false`.
+- Supported: Debian 13, and Ubuntu 24.04 or newer together with the distros based on it (Linux Mint, Zorin OS, Pop!_OS).
+- Older versions don't have some libraries that apps need (for example, Spotify needs glibc 2.39).
+- Fedora is a work in progress. Run `ls roles/*/tasks/Fedora.yaml` to see which roles already have it. `install.sh` already works on Fedora (with dnf), but the run stops at the first role that has no `Fedora.yaml`.
 
-**Privilege and user context.** `become` is set per task, never at play level. Tasks that touch the user's home use `become: false` and `~` paths. The play runs with `/usr/bin/python3` because the pipx-installed Ansible's own Python lacks `python3-apt`/`python3-debian`. `install_docker_users` defaults to the connecting user in `playbook.yaml`.
+**Debian and the distros based on Ubuntu.** Distros based on Ubuntu have their own release names (Linux Mint 22 is `zena`), and vendor repos don't know these names. So the roles do this:
+
+1. Read `UBUNTU_CODENAME` from `/etc/os-release`, with `shell: . /etc/os-release && echo "${UBUNTU_CODENAME:-}"`.
+2. If it has a value, use it as the repo suite.
+3. If it is empty, use `ansible_facts['distribution_release']` as the suite.
+
+Docker has one repo for Ubuntu and another for Debian, so the Docker role also uses this value to pick the repo: the Ubuntu one when `UBUNTU_CODENAME` has a value, the Debian one when it is empty.
+
+Never use `distribution_release` alone as an apt suite. Don't assume tools like `gpg` are installed: a minimal install may not have them.
+
+**Install patterns that repeat.** For a new role, copy the existing role that uses the same pattern:
+
+- *Vendor apt repo* (docker, terraform, vagrant, brave, spotify): download the key with `get_url` to the keyring path given in the vendor's docs. Then add the repo with `deb822_repository`, using `signed_by`, and `architectures` taken from `dpkg --print-architecture`. Install `python3-debian` first, because `deb822_repository` needs it. `install_terraform` and `install_vagrant` both define the `hashicorp` repo: keep the two definitions the same, or each role will overwrite the other's file.
+- *Binary or archive from a release page* (kubectl, kind, minikube, nerd_fonts): `get_url` with `checksum: "sha256:<URL of the published checksum file>"`. The checksum verifies the file, and it also skips the download when the file is already there. Add `until`, `retries: 3` and `delay: 10` so the download is retried after a network error.
+- *`.deb` file from a URL* (vscode, discord, steam, github_desktop, opentabletdriver): `apt: deb: <url>`, with the same retry settings.
+- *Dotfiles* (`.zshrc`, `.vimrc`, OpenTabletDriver `settings.json`): `get_url` from `github.com/thomaspalma1/dotfiles` with `force: true`, `backup: true` and `become: false`.
+
+**Root access and the user's home.**
+
+- Set `become` on each task that needs it, never on the whole play.
+- Tasks that change files in the user's home use `become: false` and `~` paths.
+- The play uses `/usr/bin/python3`, because the Python inside the pipx-installed Ansible doesn't have `python3-apt` or `python3-debian`.
+- In `playbook.yaml`, `install_docker_users` defaults to the user who runs the playbook.
 
 ## Conventions
 
-- YAML files always use `.yaml`, never `.yml`, even when adapting docs examples.
-- Every variable, including `register` results and `set_fact`s, is prefixed with the role name (`install_docker_*`). Tunables go in `defaults/main.yaml`.
-- `command`/`shell` tasks that only read state set `changed_when: false`. Comments explain *why* a task exists or differs between OSes.
-- When a role or variable changes, update the README's Roles and Variables tables and the role order in `playbook.yaml`.
-- Commits: Conventional Commits, `type(scope): subject`, with an optional body of `- ` bullets (see `git log`). Debian and Fedora tasks go in separate commits (`feat(debian): ...`, `feat(fedora): ...`), and README changes in their own `docs:` commit. Do not add `Co-Authored-By` trailers or any other Claude attribution.
+- YAML files always end in `.yaml`, never `.yml`, even when copying examples from docs.
+- Every variable starts with the role name (for example `install_docker_*`). This includes `register` results and `set_fact` variables. Values that the user may want to change go in `defaults/main.yaml`.
+- `command` and `shell` tasks that only read information set `changed_when: false`.
+- Comments explain *why* a task exists, or why it is different between OSes.
+- When a role or variable changes, update the Roles and Variables tables in the README, and the list of roles in `playbook.yaml`.
+- Never add Claude as a co-author of anything, and never credit Claude in any other way. This means no `Co-Authored-By` lines and no "Generated with Claude" notes, in commits, pull requests or files.
 
-## Deliberate choices (don't "fix" without asking)
+## Choices made on purpose (ask before changing them)
 
-- `yt-dlp` comes from the distro package in `install_base_packages`, even though it is old on Debian/Ubuntu.
-- The playbook installs the JetBrains Mono Nerd Font but does not configure any terminal's font; the user sets it by hand.
-- `install_vagrant` installs Vagrant only. The VirtualBox provider is deferred.
+- `yt-dlp` comes from the distro package in `install_base_packages`, even though that version is old on Debian and Ubuntu.
+- The playbook installs the JetBrains Mono Nerd Font but doesn't set it as the font of any terminal. The user does that by hand.
+- `install_vagrant` installs only Vagrant. VirtualBox, the program Vagrant uses to run the VMs, is left for later.
