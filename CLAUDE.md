@@ -6,7 +6,7 @@ Ansible roles that set up the user's own computer right after a fresh OS install
 
 1. Installs pipx and Git with apt or dnf, whichever the system has. If it has neither, the script stops with an error.
 2. Installs `ansible-core` with pipx.
-3. Clones the repo into `~/ansible-environment-setup`.
+3. Clones the repo into `~/ansible-environment-setup`. If the repo is already there (for example, when running again after a failure), it updates it with `git pull --ff-only` instead.
 4. Installs the collections listed in `requirements.yaml`.
 5. Runs `playbook.yaml` with `--ask-become-pass </dev/tty`.
 
@@ -26,49 +26,61 @@ grep -B1 'changed:' ansible.log                        # what the last runs chan
 
 - `ansible.cfg` adds the output of every run to `./ansible.log` (ignored by Git).
 - Roles have no tags. To run only one role, write a temporary playbook outside the repo. Copy `hosts: localhost`, `connection: local` and `ansible_python_interpreter: /usr/bin/python3` from `playbook.yaml`, and list only that role.
-- Running the playbook on the development machine changes that machine. Test in environments you can throw away instead:
-  - Quick checks: Debian 13 and Ubuntu 24.04 containers (`docker run --rm`).
-  - Full runs: Vagrant VMs (for example `bento/debian-13`).
-  - To test Fedora 45, run Ansible inside the Fedora container or VM. Fedora 45 has Python 3.15, which needs ansible-core 2.22 or newer, and ansible-core 2.22 needs Python 3.13 or newer on the machine that runs Ansible.
-  - A second run must report `changed=0`.
+
+## Testing
+
+Don't test on the development machine, because the playbook makes real changes to it. Use a container or a VM instead:
+
+- Quick checks: Debian 13 and Ubuntu 24.04 containers (`docker run --rm`).
+- Full runs: Vagrant VMs (for example `bento/debian-13`).
+- Fedora 45: run Ansible inside the Fedora container or VM, not from the development machine. Install pipx and ansible-core there, copy or mount the repo into it, and run the playbook there (it already uses `connection: local`). The reason: Fedora 45 has Python 3.15, which needs ansible-core 2.22 or newer, and ansible-core 2.22 needs Python 3.13 or newer on the machine that runs Ansible.
+
+Run every test twice. The second run must report `changed=0`. This shows that running the playbook again after a failure is safe: steps that are already done are not done again.
 
 ## Architecture
 
 **One task file per OS.** In every role, `tasks/main.yaml` does only one thing: it finds the task file for the current OS and runs it. It uses `include_tasks` with a `first_found` lookup, which looks first for `<ansible_facts.distribution>.yaml` and then for `<ansible_facts.os_family>.yaml`. This means:
 
 - `Debian.yaml` also runs on Ubuntu, Linux Mint, Zorin OS and Pop!_OS, because they are all in the Debian family.
-- `Fedora.yaml` is found by the distribution name.
+- `Fedora.yaml` is found by the distribution name. It can't be found by the family name, because Fedora's family is `RedHat`.
 - If a role has no file for the current OS, `first_found` fails and the run stops.
 
 **Which systems work.**
 
 - Supported: Debian 13, and Ubuntu 24.04 or newer together with the distros based on it (Linux Mint, Zorin OS, Pop!_OS).
 - Older versions don't have some libraries that apps need (for example, Spotify needs glibc 2.39).
-- Fedora is a work in progress. Run `ls roles/*/tasks/Fedora.yaml` to see which roles already have it. `install.sh` already works on Fedora (with dnf), but the run stops at the first role that has no `Fedora.yaml`.
+- Fedora is a work in progress. `install.sh` already works on Fedora (with dnf), but the playbook stops at the first role that has no working `Fedora.yaml`. Run `ls roles/*/tasks/Fedora.yaml` to see which roles have one. Not all of them are done: `install_docker/tasks/Fedora.yaml` only lists the steps still to do and stops the run with `ansible.builtin.fail`.
 
-**Debian and the distros based on Ubuntu.** Distros based on Ubuntu have their own release names (Linux Mint 22 is `zena`), and vendor repos don't know these names. So the roles do this:
+**Debian and the distros based on Ubuntu.** Some vendor repos have a separate section for each OS release. The release name goes in the *suite*: the `Suites:` field of the apt source, for example `noble` (Ubuntu 24.04) or `trixie` (Debian 13). Distros based on Ubuntu have their own release names (Linux Mint 22 is `zena`), and vendor repos don't know these names. So the roles whose repo uses a release name as the suite (`install_docker`, `install_terraform`, `install_vagrant`) do this:
 
 1. Read `UBUNTU_CODENAME` from `/etc/os-release`, with `shell: . /etc/os-release && echo "${UBUNTU_CODENAME:-}"`.
-2. If it has a value, use it as the repo suite.
-3. If it is empty, use `ansible_facts['distribution_release']` as the suite.
+2. If it has a value, use it as the suite. On Linux Mint 22 it is `noble`, the Ubuntu release that Mint 22 is based on.
+3. If it is empty (on Debian), use `ansible_facts['distribution_release']` as the suite.
 
-Docker has one repo for Ubuntu and another for Debian, so the Docker role also uses this value to pick the repo: the Ubuntu one when `UBUNTU_CODENAME` has a value, the Debian one when it is empty.
+Never use `ansible_facts['distribution_release']` alone as the suite: on Linux Mint 22 it is `zena`, which no vendor repo has.
 
-Never use `distribution_release` alone as an apt suite. Don't assume tools like `gpg` are installed: a minimal install may not have them.
+Docker has one repo for Ubuntu and another for Debian, so `install_docker` also uses this value to pick the repo: the Ubuntu one when `UBUNTU_CODENAME` has a value, the Debian one when it is empty.
+
+Other roles:
+
+- `install_brave` and `install_spotify` don't need the release name. Their repos use the fixed suite `stable` on every release.
+- `install_opentabletdriver` reads `UBUNTU_CODENAME` for another reason. OpenTabletDriver needs .NET 8, which Ubuntu has and Debian doesn't. So on Debian (empty `UBUNTU_CODENAME`), the role first adds Microsoft's repo.
 
 **Install patterns that repeat.** For a new role, copy the existing role that uses the same pattern:
 
-- *Vendor apt repo* (docker, terraform, vagrant, brave, spotify): download the key with `get_url` to the keyring path given in the vendor's docs. Then add the repo with `deb822_repository`, using `signed_by`, and `architectures` taken from `dpkg --print-architecture`. Install `python3-debian` first, because `deb822_repository` needs it. `install_terraform` and `install_vagrant` both define the `hashicorp` repo: keep the two definitions the same, or each role will overwrite the other's file.
+- *Vendor apt repo* (docker, terraform, vagrant, brave, spotify): download the key with `get_url` to the keyring path given in the vendor's docs. Then add the repo with `deb822_repository`, using `signed_by`, and `architectures` taken from `dpkg --print-architecture`. Install `python3-debian` first, because `deb822_repository` needs it.
+  - Don't assume `gpg` is installed: a minimal install may not have it. When the docs convert the key with `gpg --dearmor` (HashiCorp's docs do), save the downloaded key with the `.asc` extension instead, because apt can read it directly. This is a deliberate difference from the docs.
+  - `install_terraform` and `install_vagrant` both define the `hashicorp` repo: keep the two definitions the same, or each role will overwrite the other's file.
 - *Binary or archive from a release page* (kubectl, kind, minikube, nerd_fonts): `get_url` with `checksum: "sha256:<URL of the published checksum file>"`. The checksum verifies the file, and it also skips the download when the file is already there. Add `until`, `retries: 3` and `delay: 10` so the download is retried after a network error.
-- *`.deb` file from a URL* (vscode, discord, steam, github_desktop, opentabletdriver): `apt: deb: <url>`, with the same retry settings.
-- *Dotfiles* (`.zshrc`, `.vimrc`, OpenTabletDriver `settings.json`): `get_url` from `github.com/thomaspalma1/dotfiles` with `force: true`, `backup: true` and `become: false`.
+- *`.deb` file from a URL* (vscode, discord, steam, github_desktop, opentabletdriver): `apt: deb: <url>`, with the same retry settings. The VS Code `.deb` writes the Microsoft key with `gpg`, so `install_vscode` installs `gnupg` first. Without it, the key file stays empty and every later `apt update` fails.
+- *Dotfiles* (`.zshrc`, `.vimrc`, OpenTabletDriver `settings.json`): `get_url` from `github.com/thomaspalma1/dotfiles` with `force: true`, `backup: true` and `become: false`. `force: true` downloads the file on every run, but replaces it only when the content changed. `backup: true` keeps a copy of the file that was there before.
 
 **Root access and the user's home.**
 
 - Set `become` on each task that needs it, never on the whole play.
-- Tasks that change files in the user's home use `become: false` and `~` paths.
+- Tasks that change files in the user's home use `become: false` and `~` paths. With `become`, `~` would point to root's home, and the new files would belong to root.
 - The play uses `/usr/bin/python3`, because the Python inside the pipx-installed Ansible doesn't have `python3-apt` or `python3-debian`.
-- In `playbook.yaml`, `install_docker_users` defaults to the user who runs the playbook.
+- `install_docker_users` is an empty list in the role's defaults. `playbook.yaml` sets it to the user who runs the playbook (`ansible_facts['user_id']`), so that user can run `docker` without `sudo`.
 
 ## Conventions
 
