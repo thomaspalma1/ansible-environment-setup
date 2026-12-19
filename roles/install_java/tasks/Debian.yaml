@@ -1,7 +1,7 @@
 ---
-- name: Install OpenJDK 21
+- name: Install OpenJDK 25
   ansible.builtin.apt:
-    name: openjdk-21-jdk
+    name: openjdk-25-jdk
     state: present
     update_cache: true
     cache_valid_time: 3600
