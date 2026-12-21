@@ -33,7 +33,7 @@ Ansible roles that prepare a workstation: they keep the operating system up to d
 | `install_kind` | Installs the latest kind binary from its GitHub releases, validated against its published checksum |
 | `install_minikube` | Installs the latest minikube binary from its GitHub releases, validated against its published checksum |
 | `install_latex` | Installs LaTeX from the distribution repositories (TeX Live base, recommended and extra packages, plain generic) and `latexmk` |
-| `install_discord` | Installs the latest stable Discord from the official `.deb`; each run upgrades it when a newer version is available |
+| `install_discord` | Installs the latest stable Discord from the official `.deb` (`.rpm` on Fedora); each run upgrades it when a newer version is available |
 | `install_spotify` | Installs the Spotify client from the official Spotify apt repository |
 | `install_steam` | Installs Steam from Valve's official `.deb`, enables 32-bit (i386) packages and installs the Steam libraries, so Steam does not ask for them on its first start |
 | `install_opentabletdriver` | Installs OpenTabletDriver from its official `.deb` (with .NET 8 from Microsoft's repository on Debian, which does not ship it), downloads `settings.json` from the dotfiles repository into `~/.config/OpenTabletDriver` and enables its systemd user service |
