@@ -12,7 +12,7 @@ Ansible roles that set up the user's own computer right after a fresh OS install
 
 **How the playbook is used: it runs once on a fresh install, and runs again only right after a failed run.** It is not used to keep the machine up to date over time; the system's own updates do that. Make every design choice with this in mind:
 
-- Do what the vendor's official install docs say, exactly as written: same key paths, file names and commands.
+- Follow the project's patterns and the vendor's official install docs together. From the docs, keep what is installed and where: the same key URLs and paths, repository URLs and names, and file names. Write the steps the way the existing roles do: one Ansible module for each step (for example `deb822_repository` or `yum_repository`, not a repository file copied as text). When a module can't write a line from the docs, leave the line out only if it has no effect, and explain why in a comment.
 - Don't add code for problems that only appear after a machine has been in use for a long time, such as a vendor replacing its repository key.
 
 ## Commands
