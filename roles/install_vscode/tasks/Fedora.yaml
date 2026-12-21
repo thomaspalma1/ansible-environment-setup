@@ -1,0 +1,32 @@
+---
+# The steps of the VS Code docs for Fedora. The repository keeps VS Code up to
+# date with the system, as the one the .deb adds on Debian; the .rpm alone does not.
+- name: Import the Microsoft signing key
+  ansible.builtin.rpm_key:
+    key: https://packages.microsoft.com/keys/microsoft.asc
+    state: present
+  become: true
+
+# copy writes the file exactly as the docs do: yum_repository has no option for
+# the autorefresh and type lines.
+- name: Add the Visual Studio Code repository
+  ansible.builtin.copy:
+    dest: /etc/yum.repos.d/vscode.repo
+    content: |
+      [code]
+      name=Visual Studio Code
+      baseurl=https://packages.microsoft.com/yumrepos/vscode
+      enabled=1
+      autorefresh=1
+      type=rpm-md
+      gpgcheck=1
+      gpgkey=https://packages.microsoft.com/keys/microsoft.asc
+    mode: "0644"
+  become: true
+
+- name: Install Visual Studio Code
+  ansible.builtin.dnf:
+    name: code
+    state: present
+    update_cache: true
+  become: true
