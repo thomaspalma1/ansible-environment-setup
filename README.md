@@ -23,7 +23,7 @@ Ansible roles that prepare a workstation: they keep the operating system up to d
 | `install_vim` | Installs Vim and downloads the `.vimrc` into the home directory of the user Ansible connects as |
 | `install_nerd_fonts` | Installs the JetBrains Mono [Nerd Font](https://www.nerdfonts.com/) from its GitHub release, validated against its published checksum, into `~/.local/share/fonts/NerdFonts` and updates the font cache |
 | `install_brave` | Installs the Brave browser from the official Brave release apt repository |
-| `install_vscode` | Installs the latest stable Visual Studio Code from the official `.deb`, which also adds the Microsoft apt repository so `update_os` keeps it up to date |
+| `install_vscode` | Installs the latest stable Visual Studio Code: from the official `.deb` on Debian and Ubuntu, which also adds the Microsoft apt repository, and from the Microsoft yum repository on Fedora, so `update_os` keeps it up to date |
 | `install_github_desktop` | Installs [GitHub Desktop](https://github.com/shiftkey/desktop) from the community Linux fork, since GitHub does not publish it for Linux |
 | `install_java` | Installs the OpenJDK 25 JDK (`openjdk-25-jdk` on Debian and Ubuntu, `java-25-openjdk-devel` on Fedora) from the distribution repositories |
 | `install_docker` | Installs Docker Engine, Buildx and Compose from the official Docker apt repository (the Ubuntu one on Ubuntu-based distributions, the Debian one otherwise), configures the `local` logging driver and grants Docker access to the listed users |
