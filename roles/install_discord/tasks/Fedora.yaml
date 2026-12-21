@@ -1,0 +1,15 @@
+---
+# Discord publishes an .rpm at the same download URL as the .deb, with format=rpm.
+# The .rpm is not signed. A plain "dnf install" of a downloaded file skips the
+# signature check, but the Ansible module refuses it unless told to skip it too.
+# Retry the download in case of a temporary network or DNS failure.
+- name: Install Discord
+  ansible.builtin.dnf:
+    name: https://discord.com/api/downloads/distributions/app/installers/latest?channel=stable&platform=linux&arch=x64&format=rpm
+    state: present
+    disable_gpg_check: true
+  register: install_discord_rpm
+  until: install_discord_rpm is succeeded
+  retries: 3
+  delay: 10
+  become: true
