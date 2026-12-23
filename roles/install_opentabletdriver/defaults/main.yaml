@@ -1,2 +1,8 @@
 ---
 install_opentabletdriver_settings_url: https://raw.githubusercontent.com/thomaspalma1/dotfiles/refs/heads/main/opentabletdriver/settings.json
+
+# The release file names include the version, so update the links on a new release.
+# The versions differ: 0.6.7 needs .NET 8, which the Debian tasks install, and
+# 0.6.8.1 needs .NET 10, which Fedora ships.
+install_opentabletdriver_deb_url: https://github.com/OpenTabletDriver/OpenTabletDriver/releases/download/v0.6.7/opentabletdriver_0.6.7-1_x64.deb
+install_opentabletdriver_rpm_url: https://github.com/OpenTabletDriver/OpenTabletDriver/releases/download/v0.6.8.1/opentabletdriver-0.6.8.1-1.x86_64.rpm
