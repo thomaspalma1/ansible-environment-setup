@@ -27,11 +27,10 @@
         update_cache: true
       become: true
 
-# The release file names include the version, so update the link on a new release.
 # Retry the download in case of a temporary network or DNS failure.
 - name: Install OpenTabletDriver
   ansible.builtin.apt:
-    deb: https://github.com/OpenTabletDriver/OpenTabletDriver/releases/download/v0.6.7/opentabletdriver_0.6.7-1_x64.deb
+    deb: "{{ install_opentabletdriver_deb_url }}"
   register: install_opentabletdriver_deb
   until: install_opentabletdriver_deb is succeeded
   retries: 3
