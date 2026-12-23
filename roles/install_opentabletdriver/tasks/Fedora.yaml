@@ -1,0 +1,50 @@
+---
+# As in the OpenTabletDriver guide for Fedora. The package needs dotnet-runtime-10.0,
+# which dnf installs from Fedora's own repositories.
+# The .rpm is not signed. A plain "dnf install" of a downloaded file skips the
+# signature check, but the Ansible module refuses it unless told to skip it too.
+# Retry the download in case of a temporary network or DNS failure.
+- name: Install OpenTabletDriver
+  ansible.builtin.dnf:
+    name: "{{ install_opentabletdriver_rpm_url }}"
+    state: present
+    disable_gpg_check: true
+  register: install_opentabletdriver_rpm
+  until: install_opentabletdriver_rpm is succeeded
+  retries: 3
+  delay: 10
+  become: true
+  notify: Rebuild the initramfs
+
+# Run the handler now, not at the end of the play: if a later role failed first, the
+# rerun would find the package installed and never rebuild the initramfs.
+- name: Rebuild the initramfs now if the package changed
+  ansible.builtin.meta: flush_handlers
+
+# OpenTabletDriver reads its settings from $XDG_CONFIG_HOME/OpenTabletDriver, which is
+# ~/.config/OpenTabletDriver by default.
+- name: Create the OpenTabletDriver configuration directory
+  ansible.builtin.file:
+    path: ~/.config/OpenTabletDriver
+    state: directory
+    mode: "0755"
+  become: false
+
+- name: Download the OpenTabletDriver settings
+  ansible.builtin.get_url:
+    url: "{{ install_opentabletdriver_settings_url }}"
+    dest: ~/.config/OpenTabletDriver/settings.json
+    mode: "0644"
+    force: true # Download on every run and replace the file only when the content changed
+    backup: true
+  become: false
+
+# Autostart, as in the OpenTabletDriver FAQ (systemctl --user enable opentabletdriver.service).
+# The unit only starts inside a graphical session, so it is enabled here and starts at the
+# next login, after the reboot that ends the setup.
+- name: Enable the OpenTabletDriver user service
+  ansible.builtin.systemd_service:
+    name: opentabletdriver.service
+    scope: user
+    enabled: true
+  become: false
