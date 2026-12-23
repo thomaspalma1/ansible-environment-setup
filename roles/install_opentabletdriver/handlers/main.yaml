@@ -1,0 +1,8 @@
+---
+# Notified on Fedora. The package stops the wacom and hid_uclogic kernel modules from
+# loading (in modprobe.d), so they don't take the tablet from OpenTabletDriver. The
+# guide rebuilds the initramfs so that this also applies early in the boot.
+- name: Rebuild the initramfs
+  ansible.builtin.command: dracut --regenerate-all --force
+  changed_when: true
+  become: true
