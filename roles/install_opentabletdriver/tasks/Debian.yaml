@@ -13,7 +13,7 @@
     # Retry the download in case of a temporary network or DNS failure.
     - name: Add the Microsoft package repository
       ansible.builtin.apt:
-        deb: "https://packages.microsoft.com/config/debian/{{ ansible_facts['distribution_major_version'] }}/packages-microsoft-prod.deb"
+        deb: "{{ install_opentabletdriver_microsoft_repo_url }}"
       register: install_opentabletdriver_microsoft_repo
       until: install_opentabletdriver_microsoft_repo is succeeded
       retries: 3
