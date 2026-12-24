@@ -1,5 +1,8 @@
 ---
-# Used on Fedora only: on Debian, the .deb adds the Microsoft repository itself.
+# Debian: the .deb, which also adds the Microsoft apt repository
+install_vscode_deb_url: https://code.visualstudio.com/sha/download?build=stable&os=linux-deb-x64
+
+# Fedora: the Microsoft key and dnf repository from the VS Code docs
 install_vscode_packages:
   - code
 
