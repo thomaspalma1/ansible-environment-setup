@@ -17,7 +17,7 @@
 # Retry the download in case of a temporary network or DNS failure.
 - name: Install Steam
   ansible.builtin.apt:
-    deb: https://cdn.akamai.steamstatic.com/client/installer/steam.deb
+    deb: "{{ install_steam_deb_url }}"
   register: install_steam_deb
   until: install_steam_deb is succeeded
   retries: 3
