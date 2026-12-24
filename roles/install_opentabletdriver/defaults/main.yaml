@@ -6,3 +6,7 @@ install_opentabletdriver_settings_url: https://raw.githubusercontent.com/thomasp
 # 0.6.8.1 needs .NET 10, which Fedora ships.
 install_opentabletdriver_deb_url: https://github.com/OpenTabletDriver/OpenTabletDriver/releases/download/v0.6.7/opentabletdriver_0.6.7-1_x64.deb
 install_opentabletdriver_rpm_url: https://github.com/OpenTabletDriver/OpenTabletDriver/releases/download/v0.6.8.1/opentabletdriver-0.6.8.1-1.x86_64.rpm
+
+# Debian: the package that adds Microsoft's repository, which has .NET 8
+install_opentabletdriver_microsoft_repo_url: >-
+  https://packages.microsoft.com/config/debian/{{ ansible_facts['distribution_major_version'] }}/packages-microsoft-prod.deb
