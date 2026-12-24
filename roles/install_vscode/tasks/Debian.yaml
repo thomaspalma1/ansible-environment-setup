@@ -12,7 +12,7 @@
 # Retry the download in case of a temporary network or DNS failure.
 - name: Install Visual Studio Code
   ansible.builtin.apt:
-    deb: https://code.visualstudio.com/sha/download?build=stable&os=linux-deb-x64
+    deb: "{{ install_vscode_deb_url }}"
   register: install_vscode_deb
   until: install_vscode_deb is succeeded
   retries: 3
