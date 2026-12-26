@@ -1,0 +1,4 @@
+---
+# Both links always point to the latest stable release
+install_discord_deb_url: https://discord.com/api/downloads/distributions/app/installers/latest?channel=stable&platform=linux&arch=x64&format=deb
+install_discord_rpm_url: https://discord.com/api/downloads/distributions/app/installers/latest?channel=stable&platform=linux&arch=x64&format=rpm
